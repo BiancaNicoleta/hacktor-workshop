@@ -8,10 +8,12 @@
 #include "bianca_logo.h"
 
 /* Colours are 0xRRGGBB. */
-#define COLOR_FG     lv_color_white()
-#define COLOR_INFO   lv_color_hex(0xC0C0C0) /* date, battery, steps */
-#define COLOR_MARK   lv_color_hex(0xFF0000) /* hour and minute markers */
-#define COLOR_SECOND lv_color_hex(0xC80000) /* second hand, its marker, the hub */
+#define COLOR_FG         lv_color_white()
+#define COLOR_PINK_LIGHT lv_color_hex(0xF79AC0) /* light rose pink: minute dots & Bianca */
+#define COLOR_PINK_DARK  lv_color_hex(0xD93877) /* deeper rose pink: hour marks */
+#define COLOR_INFO       lv_color_hex(0xF79AC0) /* date, battery, steps */
+#define COLOR_MARK       lv_color_hex(0xFF2A85) /* hour and minute markers */
+#define COLOR_SECOND     lv_color_hex(0xD93877) /* second hand, its marker, the hub */
 
 /* The dial: distances from the screen centre and sizes, in pixels. */
 #define TICK_RADIUS    115
@@ -125,14 +127,6 @@ static void create_dial(lv_obj_t *screen)
 {
 	static const char *const numerals[4] = {"12", "3", "6", "9"};
 
-	/* 60 dots around the edge, a bigger one every five minutes. */
-	for (int minute = 0; minute < 60; minute++) {
-		const bool major = (minute % 5) == 0;
-		lv_obj_t *dot = create_dot(screen, major ? TICK_MAJOR : TICK_MINOR, COLOR_FG);
-
-		place_polar(dot, TICK_RADIUS, minute * 6);
-	}
-
 	for (int m = 0; m < 60; m++) {
 		int32_t diameter;
 		lv_color_t color;
@@ -159,13 +153,13 @@ static void create_dial(lv_obj_t *screen)
 
 	lv_obj_t *owner = lv_image_create(screen);
 	lv_image_set_src(owner, &bianca_logo);
-	lv_obj_align(owner, LV_ALIGN_CENTER, 0, -56);
+	lv_obj_align(owner, LV_ALIGN_CENTER, 0, -64);
 }
 
 static void create_readouts(lv_obj_t *screen)
 {
 	date_label = create_label(screen, &lv_font_montserrat_14, COLOR_INFO, "");
-	lv_obj_align(date_label, LV_ALIGN_CENTER, 0, -46);
+	lv_obj_align(date_label, LV_ALIGN_CENTER, 0, -39);
 }
 
 /*
@@ -245,7 +239,7 @@ static void create_hands(lv_obj_t *screen)
 	/* Objects created later are drawn on top of earlier ones. */
 	minute_marker = create_dot(screen, TICK_MINOR, COLOR_MARK);
 	hour_marker = create_dot(screen, TICK_MAJOR, COLOR_MARK);
-	second_marker = create_dot(screen, TICK_MINOR, COLOR_SECOND);
+	second_marker = create_dot(screen, TICK_MINOR, lv_color_white());
 
 	hour_hand = create_hand(screen, &hour_image, hour_pixels, HOUR_HAND_WIDTH,
 				HOUR_HAND_LENGTH, HOUR_HAND_TAIL, COLOR_FG);
@@ -268,7 +262,8 @@ static void create_hands(lv_obj_t *screen)
  */
 static void set_marker(lv_obj_t *marker, int *shown_tick, int tick)
 {
-	const int32_t diameter = ((tick % 5) == 0 ? TICK_MAJOR : TICK_MINOR) + MARKER_GROW;
+	const int32_t base = (tick % 15 == 0) ? TICK_MAJOR : (tick % 5 == 0) ? TICK_HOUR : TICK_MINOR;
+	const int32_t diameter = base + MARKER_GROW;
 
 	if (*shown_tick == tick) {
 		return;
@@ -297,9 +292,9 @@ static void update_hands(void)
 	 * Careful with overflow: stay below 4294967295 (32 bits), and
 	 * simplify the fraction first. 3600 / 60000 is 3 / 50.
 	 */
-	const int32_t second_angle = 0;
-	const int32_t minute_angle = 0;
-	const int32_t hour_angle = 0;
+	const int32_t second_angle = ((ms % 60000U) * 3U) / 50U;
+	const int32_t minute_angle = (ms % 3600000U) / 1000U;
+	const int32_t hour_angle = (ms % 43200000U) / 12000U;
 
 	ARG_UNUSED(ms);
 
@@ -331,6 +326,8 @@ static void update_date(void)
 	 * (1..12). The names are in weekday_names[] and month_names[].
 	 * lv_label_set_text_fmt(date_label, "...", ...) works like printf.
 	 */
+	lv_label_set_text_fmt(date_label, "%s %d %s",
+			      weekday_names[now.wday], now.day, month_names[now.month - 1]);
 }
 
 /* LVGL timers run on the UI thread, so they may call LVGL freely. */
@@ -371,4 +368,6 @@ void watchface_create(void)
 	 * info_timer_cb every INFO_PERIOD_MS: lv_timer_create(callback,
 	 * period_ms, NULL).
 	 */
+	lv_timer_create(hands_timer_cb, HANDS_PERIOD_MS, NULL);
+	lv_timer_create(info_timer_cb, INFO_PERIOD_MS, NULL);
 }
