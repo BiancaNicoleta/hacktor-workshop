@@ -13,68 +13,7 @@
 #include <zephyr/sys/printk.h>
 
 #include "display.h"
-
-#define DOT_SIZE 24
-
-static lv_obj_t *dot;
-
-/* LVGL calls this while a finger is on the screen, and when it leaves. */
-static void touch_cb(lv_event_t *event)
-{
-	/*
-	 * TODO 3.1: make the dot follow the finger.
-	 *
-	 * - lv_event_get_code(event) tells you what happened. On
-	 *   LV_EVENT_RELEASED, hide the dot (lv_obj_add_flag with
-	 *   LV_OBJ_FLAG_HIDDEN) and return.
-	 * - Otherwise ask where the finger is:
-	 *       lv_point_t point;
-	 *       lv_indev_get_point(lv_indev_active(), &point);
-	 *   move the dot so that its centre is there (lv_obj_set_pos) and show
-	 *   it again (lv_obj_remove_flag).
-	 */
-	if (lv_event_get_code(event) == LV_EVENT_RELEASED) {
-		lv_obj_add_flag(dot, LV_OBJ_FLAG_HIDDEN);
-		return;
-	}
-
-	lv_point_t point;
-	lv_indev_get_point(lv_indev_active(), &point);
-	lv_obj_set_pos(dot, point.x - DOT_SIZE / 2, point.y - DOT_SIZE / 2);
-	lv_obj_remove_flag(dot, LV_OBJ_FLAG_HIDDEN);
-	printk("touch: %d, %d\n", (int)point.x, (int)point.y);
-}
-
-static void create_hello_screen(void)
-{
-	lv_obj_t *screen = lv_screen_active();
-	lv_obj_t *label = lv_label_create(screen);
-
-	lv_label_set_text_fmt(label, "Hello,\n%s!", CONFIG_HACKTOR_OWNER);
-	lv_obj_set_style_text_font(label, &lv_font_montserrat_24, 0);
-	lv_obj_set_style_text_color(label, lv_color_hex(0xFF6BA9), 0);
-	lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, 0);
-	lv_obj_center(label);
-
-	/* An orange dot, hidden until the screen is touched. */
-	dot = lv_obj_create(screen);
-	lv_obj_remove_style_all(dot);
-	lv_obj_set_size(dot, DOT_SIZE, DOT_SIZE);
-	lv_obj_set_style_radius(dot, LV_RADIUS_CIRCLE, 0);
-	lv_obj_set_style_bg_color(dot, lv_color_hex(0xFF2A85), 0);
-	lv_obj_set_style_bg_opa(dot, LV_OPA_COVER, 0);
-	lv_obj_remove_flag(dot, LV_OBJ_FLAG_CLICKABLE);
-	lv_obj_add_flag(dot, LV_OBJ_FLAG_HIDDEN);
-
-	/*
-	 * TODO 3.2: ask LVGL to call touch_cb when `screen` is touched:
-	 * lv_obj_add_event_cb(), once for each of LV_EVENT_PRESSED,
-	 * LV_EVENT_PRESSING and LV_EVENT_RELEASED.
-	 */
-	lv_obj_add_event_cb(screen, touch_cb, LV_EVENT_PRESSED, NULL);
-	lv_obj_add_event_cb(screen, touch_cb, LV_EVENT_PRESSING, NULL);
-	lv_obj_add_event_cb(screen, touch_cb, LV_EVENT_RELEASED, NULL);
-}
+#include "watchface.h"
 
 int main(void)
 {
@@ -87,7 +26,7 @@ int main(void)
 	}
 
 	/* Still single-threaded here: LVGL can be used without locking. */
-	create_hello_screen();
+	watchface_create();
 	display_start();
 
 	/* Show the first frame. main() ends here; the UI thread keeps running. */
