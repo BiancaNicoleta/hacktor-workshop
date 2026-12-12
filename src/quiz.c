@@ -145,12 +145,18 @@ static void panel_pressed_cb(lv_event_t *event)
 	 *    with snprintk() and send it:
 	 *        net_publish(answer_topic, payload, NET_QOS_1);
 	 */
-	ARG_UNUSED(point);
-	ARG_UNUSED(payload);
-	choice = -1;
-	if (choice < 0) {
+
+	lv_indev_get_point(lv_indev_active(), &point);
+	choice = (point.x >= SCREEN_CENTER ? 1 : 0) + (point.y >= SCREEN_CENTER ? 2 : 0);
+	if (choice >= option_count || choice < 0) {
 		return;
 	}
+
+	const int64_t reaction_ms = MAX(k_uptime_get() - question_shown_ms, 0);
+
+	snprintk(payload, sizeof(payload), "%d %d %lld", question_id, choice, (long long)reaction_ms);
+	(void)net_publish(answer_topic, payload, NET_QOS_1);
+	printk("quiz: answered %c in %lld ms\n", 'A' + choice, (long long)reaction_ms);
 
 	/* Lock the answer in: fade the other quadrants. */
 	for (int i = 0; i < option_count; i++) {
@@ -216,10 +222,16 @@ static void on_question(const char *topic, const char *payload)
 	 * the time limit is not between 1 s and 120 s, print a message and
 	 * return. Otherwise call show_question(qid, options, limit_ms).
 	 */
-	ARG_UNUSED(payload);
-	ARG_UNUSED(qid);
-	ARG_UNUSED(options);
-	ARG_UNUSED(limit_ms);
+	if (sscanf(payload, "%d %d %d", &qid, &options, &limit_ms) != 3) {
+		printk("quiz: ignoring bad question '%s'\n", payload);
+		return;
+	}
+	if (options < 2 || options > MAX_OPTIONS || limit_ms < 1000 || limit_ms > 120000) {
+		printk("quiz: out-of-range question (%d options, %d ms)\n", options, limit_ms);
+		return;
+	}
+
+	show_question(qid, options, limit_ms);
 }
 
 /* hacktor/quiz/result/<id>: "<qid> <correct> <points> <rank>" */
