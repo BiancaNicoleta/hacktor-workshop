@@ -28,7 +28,11 @@ static void create_hello_screen(void)
 	 * make the text white (lv_obj_set_style_text_color) and put it in
 	 * the middle (lv_obj_center).
 	 */
-	ARG_UNUSED(screen);
+	lv_obj_t *label = lv_label_create(screen);
+	lv_label_set_text_fmt(label, "Hello, %s!", CONFIG_HACKTOR_OWNER);
+	lv_obj_set_style_text_color(label, lv_color_hex(0xFF2A85), 0);
+	lv_obj_set_style_text_font(label, &lv_font_montserrat_24, 0);
+	lv_obj_center(label);
 }
 
 int main(void)

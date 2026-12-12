@@ -54,6 +54,16 @@ int display_init(void)
 	 * rail time to settle: k_msleep(POWER_SETTLE_MS).
 	 */
 
+	ret = gpio_pin_configure_dt(&backlight, GPIO_OUTPUT_INACTIVE);
+	if (ret < 0) {
+		return ret;
+	}
+	ret = gpio_pin_configure_dt(&periph_power, GPIO_OUTPUT_ACTIVE);
+	if (ret < 0) {
+		return ret;
+	}
+	k_msleep(POWER_SETTLE_MS);
+
 	/*
 	 * The panel node has zephyr,deferred-init: Zephyr skipped its driver at
 	 * boot, because the panel had no power then. Start it now.
@@ -141,6 +151,10 @@ int display_wake(void)
 	lvgl_unlock();
 
 	/* TODO 2.2: the frame is ready. Switch the backlight on: gpio_pin_set_dt(). */
+	ret = gpio_pin_set_dt(&backlight, 1);
+	if (ret < 0) {
+		return ret;
+	}
 
 	atomic_set(&panel_on, 1);
 	return 0;
