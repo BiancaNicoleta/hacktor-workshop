@@ -4,14 +4,18 @@
 #include <zephyr/sys/util.h>
 
 #include "display.h"
+#include "bianca_logo.h"
 
 /* Colours are 0xRRGGBB. */
-#define COLOR_FG     lv_color_white()
+#define COLOR_FG         lv_color_white()
+#define COLOR_PINK_LIGHT lv_color_hex(0xF79AC0) /* light rose pink: minute dots */
+#define COLOR_PINK_DARK  lv_color_hex(0xD93877) /* deeper rose pink: hour marks */
 
 /* The dial: distances from the screen centre and sizes, in pixels. */
 #define TICK_RADIUS    115
 #define TICK_MINOR     3 /* diameter of a minute dot */
-#define TICK_MAJOR     9 /* diameter of an hour dot */
+#define TICK_HOUR      6 /* diameter of a 5-minute dot (1,2,4,5,7,8,10,11) */
+#define TICK_MAJOR     9 /* diameter of a quarter-hour dot (12,3,6,9) */
 #define NUMERAL_RADIUS 92
 
 /*
@@ -46,9 +50,10 @@ static void place_polar(lv_obj_t *obj, int32_t radius, int32_t angle)
 	 * Then place the object relative to the centre of its parent:
 	 *     lv_obj_align(obj, LV_ALIGN_CENTER, dx, dy);
 	 */
-	ARG_UNUSED(radius);
-	ARG_UNUSED(angle);
-	lv_obj_center(obj);
+	int32_t dx = scaled(radius, lv_trigo_sin(angle));
+	int32_t dy = -scaled(radius, lv_trigo_cos(angle));
+
+	lv_obj_align(obj, LV_ALIGN_CENTER, dx, dy);
 }
 
 static lv_obj_t *create_dot(lv_obj_t *parent, int32_t diameter, lv_color_t color)
@@ -91,11 +96,33 @@ static void create_dial(lv_obj_t *screen)
 	 * One minute is 6 degrees.
 	 */
 
+	for (int m = 0; m < 60; m++) {
+		int32_t diameter;
+		lv_color_t color;
+
+		if (m % 15 == 0) {
+			diameter = TICK_MAJOR;
+			color = COLOR_PINK_DARK;
+		} else if (m % 5 == 0) {
+			diameter = TICK_HOUR;
+			color = COLOR_PINK_DARK;
+		} else {
+			diameter = TICK_MINOR;
+			color = COLOR_PINK_LIGHT;
+		}
+
+		place_polar(create_dot(screen, diameter, color), TICK_RADIUS, m * 6);
+	}
+
 	/* 12, 3, 6 and 9, a quarter turn apart. */
 	for (int i = 0; i < 4; i++) {
 		place_polar(create_label(screen, &lv_font_montserrat_24, COLOR_FG, numerals[i]),
 			    NUMERAL_RADIUS, i * 90);
 	}
+
+	lv_obj_t *owner = lv_image_create(screen);
+	lv_image_set_src(owner, &bianca_logo);
+	lv_obj_align(owner, LV_ALIGN_CENTER, 0, -56);
 }
 
 void watchface_update(void)
