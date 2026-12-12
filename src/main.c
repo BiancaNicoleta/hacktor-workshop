@@ -32,3 +32,15 @@ int main(void)
  * 2. Register it, below the handler:
  *        SHELL_CMD_REGISTER(hello, NULL, "Say hello", cmd_hello);
  */
+
+ static int cmd_hello(const struct shell *sh, size_t argc, char **argv)
+{
+	if (argc == 2) {
+		shell_print(sh, "Hello %s, I am %s's watch!", argv[1], CONFIG_HACKTOR_OWNER);
+	} else {
+		shell_print(sh, "Hello from %s's watch!", CONFIG_HACKTOR_OWNER);
+	}
+	return 0;
+}
+
+SHELL_CMD_ARG_REGISTER(hello, NULL, "Say hello", cmd_hello, 1, 1);
