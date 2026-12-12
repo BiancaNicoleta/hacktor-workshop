@@ -5,9 +5,10 @@
 #include <zephyr/sys/util.h>
 
 #include "display.h"
+#include "heart_outline.h"
 
-#define POPUP_BG     lv_color_hex(0x10202C)
-#define POPUP_BORDER lv_color_hex(0x35B6FF)
+#define POPUP_BG     lv_color_hex(0x240C18)
+#define POPUP_BORDER lv_color_hex(0xF79AC0)
 #define SHORT_TEXT   24 /* up to this many characters use the large font */
 
 static lv_obj_t *popup;
@@ -62,7 +63,11 @@ void notify_init(void)
 	lv_label_set_long_mode(text_label, LV_LABEL_LONG_MODE_WRAP);
 	lv_obj_set_style_text_align(text_label, LV_TEXT_ALIGN_CENTER, 0);
 	lv_obj_set_style_text_color(text_label, lv_color_white(), 0);
-	lv_obj_align(text_label, LV_ALIGN_CENTER, 0, 10);
+	lv_obj_align(text_label, LV_ALIGN_CENTER, 0, 0);
+
+	lv_obj_t *heart = lv_image_create(popup);
+	lv_image_set_src(heart, &heart_outline);
+	lv_obj_align(heart, LV_ALIGN_BOTTOM_MID, 0, -26);
 
 	hide_timer = lv_timer_create(hide_timer_cb, NOTIFY_SHOW_MS, NULL);
 	hide_popup();

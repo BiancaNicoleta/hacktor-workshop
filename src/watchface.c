@@ -1,5 +1,6 @@
 #include "watchface.h"
 #include "bianca_logo.h"
+#include "heart_hub.h"
 
 #include <zephyr/kernel.h>
 #include <zephyr/sys/util.h>
@@ -11,12 +12,15 @@
 #include "net.h"
 
 /* Colours are 0xRRGGBB. */
-#define COLOR_FG     lv_color_white()
-#define COLOR_INFO   lv_color_hex(0xC0C0C0) /* date, battery, steps */
-#define COLOR_MARK   lv_color_hex(0xFF0000) /* hour and minute markers */
-#define COLOR_SECOND lv_color_hex(0xC80000) /* second hand, its marker, the hub */
-#define COLOR_CHARGE lv_color_hex(0x008CFF) /* battery level */
-#define COLOR_DIM    lv_color_hex(0x404040) /* Wi-Fi icon while offline */
+#define COLOR_FG         lv_color_white()
+#define COLOR_PINK_LIGHT lv_color_hex(0xF79AC0)
+#define COLOR_PINK_DARK  lv_color_hex(0xD93877)
+#define COLOR_INFO       lv_color_hex(0xF79AC0)
+#define COLOR_MARK       lv_color_hex(0xFF2A85)
+#define COLOR_SECOND     lv_color_hex(0xD93877)
+#define COLOR_CHARGE     lv_color_hex(0xF79AC0)
+#define COLOR_DIM        lv_color_hex(0x404040) /* Wi-Fi icon while offline */
+#define COLOR_RING       lv_color_hex(0x4A1830) /* subtle outer rose bezel ring */
 
 /* The dial: distances from the screen centre and sizes, in pixels. */
 #define TICK_RADIUS    115
@@ -29,7 +33,7 @@
 #define MARKER_GROW 2
 
 /* The hands: width, length from the centre to the tip, length of the short end. */
-#define HOUR_HAND_WIDTH    7
+#define HOUR_HAND_WIDTH    5
 #define HOUR_HAND_LENGTH   60
 #define HOUR_HAND_TAIL     4
 #define MINUTE_HAND_WIDTH  3
@@ -38,8 +42,8 @@
 #define SECOND_HAND_WIDTH  2
 #define SECOND_HAND_LENGTH 100
 #define SECOND_HAND_TAIL   18
-#define HUB_DIAMETER       13
-#define HUB_RING_DIAMETER  5
+#define HUB_DIAMETER       9
+#define HUB_RING_DIAMETER  4
 
 /* A hand is a small picture with a few transparent pixels around the shape. */
 #define HAND_MARGIN 2
@@ -168,6 +172,15 @@ static void create_dial(lv_obj_t *screen)
 {
 	static const char *const numerals[4] = {"12", "3", "6", "9"};
 
+	/* Subtle rose bezel ring framing the dial. */
+	lv_obj_t *bezel = lv_obj_create(screen);
+	lv_obj_remove_style_all(bezel);
+	lv_obj_set_size(bezel, SCREEN_SIZE - 2, SCREEN_SIZE - 2);
+	lv_obj_set_style_radius(bezel, LV_RADIUS_CIRCLE, 0);
+	lv_obj_set_style_border_width(bezel, 1, 0);
+	lv_obj_set_style_border_color(bezel, COLOR_RING, 0);
+	lv_obj_center(bezel);
+
 	for (int m = 0; m < 60; m++) {
 		int32_t diameter;
 		lv_color_t color;
@@ -203,7 +216,7 @@ static void create_readouts(lv_obj_t *screen)
 	lv_obj_t *icon;
 	lv_obj_t *part;
 
-	date_label = create_label(screen, &lv_font_montserrat_14, COLOR_INFO, "");
+	date_label = create_label(screen, &lv_font_montserrat_14, COLOR_PINK_LIGHT, "");
 	lv_obj_align(date_label, LV_ALIGN_CENTER, 0, -39);
 
 	/* Battery, right of the centre: an icon made of rectangles, then the level. */
@@ -217,13 +230,15 @@ static void create_readouts(lv_obj_t *screen)
 	part = lv_obj_create(icon); /* the outline */
 	lv_obj_remove_style_all(part);
 	lv_obj_set_size(part, BATTERY_BODY_W, BATTERY_BODY_H);
+	lv_obj_set_style_radius(part, 3, 0);
 	lv_obj_set_style_border_width(part, 1, 0);
-	lv_obj_set_style_border_color(part, COLOR_INFO, 0);
+	lv_obj_set_style_border_color(part, COLOR_FG, 0);
 
 	part = lv_obj_create(icon); /* the terminal */
 	lv_obj_remove_style_all(part);
 	lv_obj_set_size(part, BATTERY_TIP_W, BATTERY_TIP_H);
-	lv_obj_set_style_bg_color(part, COLOR_INFO, 0);
+	lv_obj_set_style_radius(part, 1, 0);
+	lv_obj_set_style_bg_color(part, COLOR_FG, 0);
 	lv_obj_set_style_bg_opa(part, LV_OPA_COVER, 0);
 	lv_obj_align(part, LV_ALIGN_RIGHT_MID, 0, 0);
 
@@ -231,6 +246,7 @@ static void create_readouts(lv_obj_t *screen)
 	lv_obj_remove_style_all(battery_fill);
 	lv_obj_set_pos(battery_fill, 2, 2);
 	lv_obj_set_size(battery_fill, 0, BATTERY_BODY_H - 4);
+	lv_obj_set_style_radius(battery_fill, 1, 0);
 	lv_obj_set_style_bg_opa(battery_fill, LV_OPA_COVER, 0);
 
 	battery_bolt = lv_line_create(icon); /* shown while charging */
@@ -338,11 +354,9 @@ static void create_hands(lv_obj_t *screen)
 	second_hand = create_hand(screen, &second_image, second_pixels, SECOND_HAND_WIDTH,
 				  SECOND_HAND_LENGTH, SECOND_HAND_TAIL, COLOR_SECOND);
 
-	/* The hub covers the spot where the hands meet: a red disc with a black ring. */
-	lv_obj_center(create_dot(screen, HUB_DIAMETER, COLOR_SECOND));
-	ring = create_dot(screen, HUB_RING_DIAMETER, COLOR_SECOND);
-	lv_obj_set_style_border_width(ring, 1, 0);
-	lv_obj_set_style_border_color(ring, lv_color_black(), 0);
+	/* The hub covers the spot where the hands meet: a mini rose-pink heart. */
+	ring = lv_image_create(screen);
+	lv_image_set_src(ring, &heart_hub);
 	lv_obj_center(ring);
 }
 
@@ -470,7 +484,7 @@ static void update_net(void)
 	}
 
 	shown_online = online;
-	lv_obj_set_style_text_color(net_label, online ? COLOR_INFO : COLOR_DIM, 0);
+	lv_obj_set_style_text_color(net_label, online ? COLOR_PINK_LIGHT : COLOR_DIM, 0);
 }
 
 /* LVGL timers run on the UI thread, so they may call LVGL freely. */
