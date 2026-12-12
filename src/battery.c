@@ -58,10 +58,14 @@ int battery_read_percent(uint8_t *percent)
 	 * Return the error if the call fails. Otherwise store the value in
 	 * *percent (not above 100) and return 0.
 	 */
-	ARG_UNUSED(val);
-	ARG_UNUSED(ret);
-	*percent = 0;
-	return -ENOSYS;
+
+	ret = fuel_gauge_get_prop(gauge, FUEL_GAUGE_RELATIVE_STATE_OF_CHARGE, &val);
+	if (ret < 0) {
+		return ret;
+	}
+	*percent = MIN(val.relative_state_of_charge, 100);
+	return 0;
+	
 }
 
 bool battery_is_charging(void)

@@ -10,10 +10,12 @@
 
 /* Colours are 0xRRGGBB. */
 #define COLOR_FG     lv_color_white()
-#define COLOR_INFO   lv_color_hex(0xC0C0C0) /* date, battery, steps */
-#define COLOR_MARK   lv_color_hex(0xFF0000) /* hour and minute markers */
-#define COLOR_SECOND lv_color_hex(0xC80000) /* second hand, its marker, the hub */
-#define COLOR_CHARGE lv_color_hex(0x008CFF) /* battery level */
+#define COLOR_INFO   lv_color_hex(0xF79AC0) /* date, battery, steps */
+#define COLOR_MARK   lv_color_hex(0xFF2A85) /* hour and minute markers */
+#define COLOR_SECOND lv_color_hex(0xD93877) /* second hand, its marker, the hub */
+#define COLOR_CHARGE lv_color_hex(0xF79AC0) /* battery level */
+#define COLOR_PINK_LIGHT lv_color_hex(0xF79AC0)
+#define COLOR_PINK_DARK lv_color_hex(0xD93877)
 
 /* The dial: distances from the screen centre and sizes, in pixels. */
 #define TICK_RADIUS    115
@@ -193,7 +195,7 @@ static void create_readouts(lv_obj_t *screen)
 	lv_obj_t *part;
 
 	date_label = create_label(screen, &lv_font_montserrat_14, COLOR_INFO, "");
-	lv_obj_align(date_label, LV_ALIGN_CENTER, 0, -46);
+	lv_obj_align(date_label, LV_ALIGN_CENTER, 0, -39);
 
 	/* Battery, right of the centre: an icon made of rectangles, then the level. */
 	row = create_row(screen, 5);
@@ -408,8 +410,10 @@ static void update_battery(void)
 	 *   colour, 0): COLOR_CHARGE normally, COLOR_MARK at or below
 	 *   BATTERY_LOW_PERCENT.
 	 */
-	lv_label_set_text_fmt(date_label, "%s %d %s",
-			      weekday_names[now.wday], now.day, month_names[now.month - 1]);
+	lv_label_set_text_fmt(battery_label, "%u%%", percent);
+	lv_obj_set_width(battery_fill, (percent * (BATTERY_BODY_W - 4)) / 100);
+	lv_obj_set_style_bg_color(battery_fill,
+				  percent <= BATTERY_LOW_PERCENT ? COLOR_MARK : COLOR_CHARGE, 0);
 }
 
 static void update_charging(void)
