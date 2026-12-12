@@ -62,6 +62,9 @@ int imu_init(void)
 		 *     (CTRL10_C_FUNC_EN | CTRL10_C_PEDO_EN)
 		 * Add them here, in the same form as the line above.
 		 */
+
+		{REG_CTRL1_XL, CTRL1_XL_104HZ_2G},
+		{REG_CTRL10_C, CTRL10_C_FUNC_EN | CTRL10_C_PEDO_EN},
 	};
 	uint8_t id = 0;
 	int ret;
@@ -79,6 +82,16 @@ int imu_init(void)
 	 * If the read fails, print a message and return ret. If the value is
 	 * not WHO_AM_I_LSM6DSL, print it and return -ENODEV.
 	 */
+
+	ret = i2c_reg_read_byte_dt(&imu, REG_WHO_AM_I, &id);
+	if (ret < 0) {
+		printk("imu: WHO_AM_I read failed: %d\n", ret);
+		return ret;
+	}
+	if (id != WHO_AM_I_LSM6DSL) {
+		printk("imu: unexpected WHO_AM_I: 0x%02x\n", id);
+		return -ENODEV;
+	}
 
 	for (size_t i = 0; i < ARRAY_SIZE(setup); i++) {
 		ret = i2c_reg_write_byte_dt(&imu, setup[i].reg, setup[i].value);
@@ -113,8 +126,12 @@ int imu_read_steps(uint16_t *steps)
 	 * Return ret if it is negative. Otherwise combine the two bytes with
 	 * sys_get_le16(raw), store the result in *steps and return 0.
 	 */
-	ARG_UNUSED(raw);
-	ARG_UNUSED(ret);
-	*steps = 0;
-	return -ENOSYS;
+
+	ret = i2c_burst_read_dt(&imu, REG_STEP_COUNTER_L, raw, sizeof(raw));
+	if (ret < 0) {
+		return ret;
+	}
+
+	*steps = sys_get_le16(raw);
+	return 0;
 }

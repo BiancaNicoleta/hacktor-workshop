@@ -1,4 +1,5 @@
 #include "watchface.h"
+#include "bianca_logo.h"
 
 #include <zephyr/kernel.h>
 #include <zephyr/sys/util.h>
